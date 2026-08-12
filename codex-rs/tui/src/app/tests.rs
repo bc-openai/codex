@@ -7828,6 +7828,44 @@ async fn clear_only_ui_reset_allows_active_skill_warning_to_render_again() {
 }
 
 #[tokio::test]
+async fn backtrack_overlay_closes_with_escape_or_q() -> Result<()> {
+    let mut app = make_test_app().await;
+    let mut app_server =
+        crate::start_embedded_app_server_for_picker(app.chat_widget.config_ref()).await?;
+    let mut tui = crate::tui::test_support::make_test_tui()?;
+    app.transcript_cells = vec![Arc::new(UserHistoryCell {
+        message: "previous message".to_string(),
+        text_elements: Vec::new(),
+        local_image_paths: Vec::new(),
+        remote_image_urls: Vec::new(),
+    }) as Arc<dyn HistoryCell>];
+
+    for key in [KeyCode::Esc, KeyCode::Char('q')] {
+        app.handle_backtrack_esc_key(&mut tui);
+        app.handle_backtrack_esc_key(&mut tui);
+        assert!(app.backtrack.overlay_preview_active);
+        assert!(tui.is_alt_screen_active());
+
+        app.handle_backtrack_overlay_event(
+            &mut tui,
+            &mut app_server,
+            TuiEvent::Key(KeyEvent::new(key, KeyModifiers::NONE)),
+        )
+        .await?;
+
+        assert!(app.overlay.is_none());
+        assert!(!tui.is_alt_screen_active());
+        assert!(!app.backtrack.primed);
+        assert!(!app.backtrack.overlay_preview_active);
+        assert_eq!(app.backtrack.base_id, None);
+        assert_eq!(app.backtrack.nth_user_message, usize::MAX);
+    }
+
+    app_server.shutdown().await?;
+    Ok(())
+}
+
+#[tokio::test]
 async fn backtrack_esc_does_not_steal_empty_vim_insert_escape() {
     let mut app = make_test_app().await;
     let esc = crossterm::event::KeyEvent::new(crossterm::event::KeyCode::Esc, KeyModifiers::NONE);

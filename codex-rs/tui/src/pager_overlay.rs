@@ -899,18 +899,13 @@ impl TranscriptOverlay {
         let line2 = Rect::new(area.x, area.y.saturating_add(1), area.width, 1);
         render_navigation_hints(line1, buf, &self.view.keymap);
 
-        let mut pairs: Vec<(Vec<ShortcutHint>, &str)> = vec![(
-            first_or_empty(&self.view.keymap, "close", &self.view.keymap.close),
-            "to quit",
-        )];
+        let mut close_hints = first_or_empty(&self.view.keymap, "close", &self.view.keymap.close);
         if self.highlight_cell.is_some() {
-            pairs.push((
-                vec![
-                    key_hint::plain(KeyCode::Esc).into(),
-                    key_hint::plain(KeyCode::Left).into(),
-                ],
-                "to edit prev",
-            ));
+            close_hints.push(key_hint::plain(KeyCode::Esc).into());
+        }
+        let mut pairs: Vec<(Vec<ShortcutHint>, &str)> = vec![(close_hints, "to quit")];
+        if self.highlight_cell.is_some() {
+            pairs.push((vec![key_hint::plain(KeyCode::Left).into()], "to edit prev"));
             pairs.push((vec![key_hint::plain(KeyCode::Right).into()], "to edit next"));
             pairs.push((
                 vec![key_hint::plain(KeyCode::Enter).into()],
@@ -1251,6 +1246,25 @@ mod tests {
             s.contains("edit next"),
             "expected 'edit next' hint in overlay footer, got: {s:?}"
         );
+    }
+
+    #[test]
+    fn backtrack_footer_shows_escape_to_quit() {
+        let mut overlay = transcript_overlay(vec![Arc::new(TestCell {
+            lines: vec![Line::from("hello")],
+        })]);
+        overlay.set_highlight_cell(Some(0));
+
+        let area = Rect::new(
+            /*x*/ 0, /*y*/ 0, /*width*/ 120, /*height*/ 2,
+        );
+        let mut buf = Buffer::empty(area);
+        overlay.render_hints(area, &mut buf);
+
+        assert_snapshot!(buffer_to_text(&buf, area), @r"
+         ↑/↓ to scroll   pgup/pgdn to page   home/end to jump
+         q/esc to quit   ← to edit prev   → to edit next   enter to edit message
+        ");
     }
 
     #[test]

@@ -84,9 +84,9 @@ pub(crate) struct BacktrackSelection {
 impl App {
     /// Route overlay events while the transcript overlay is active.
     ///
-    /// If backtrack preview is active, Esc / Left steps selection, Right steps forward, Enter
-    /// confirms. Otherwise, Esc begins preview mode and all other events are forwarded to the
-    /// overlay.
+    /// If backtrack preview is active, Esc closes the overlay, Left and Right change the
+    /// selection, and Enter confirms. Otherwise, Esc begins preview mode and all other events are
+    /// forwarded to the overlay.
     pub(crate) async fn handle_backtrack_overlay_event(
         &mut self,
         tui: &mut tui::Tui,
@@ -98,7 +98,7 @@ impl App {
             && (overlay.should_load_older(*key_event)
                 || (self.backtrack.overlay_preview_active
                     && self.backtrack.nth_user_message == 0
-                    && matches!(key_event.code, KeyCode::Esc | KeyCode::Left)
+                    && key_event.code == KeyCode::Left
                     && matches!(key_event.kind, KeyEventKind::Press | KeyEventKind::Repeat)))
             && let Some(thread_id) = self.chat_widget.thread_id()
             && app_server.has_older_history(thread_id)
@@ -120,7 +120,7 @@ impl App {
                     kind: KeyEventKind::Press | KeyEventKind::Repeat,
                     ..
                 }) => {
-                    self.overlay_step_backtrack(tui, event)?;
+                    self.close_transcript_overlay(tui);
                     Ok(true)
                 }
                 TuiEvent::Key(KeyEvent {
@@ -244,7 +244,7 @@ impl App {
         self.backtrack.overlay_preview_active = false;
         tui.frame_requester().schedule_frame();
         if was_backtrack {
-            // Ensure backtrack state is fully reset when overlay closes (e.g. via 'q').
+            // Ensure backtrack state is fully reset when the overlay closes.
             self.reset_backtrack_state();
         }
     }
@@ -419,7 +419,7 @@ impl App {
         }
     }
 
-    /// Handle Esc in overlay backtrack preview: step selection if armed, else forward.
+    /// Handle Left in overlay backtrack preview: step selection if armed, else forward.
     fn overlay_step_backtrack(&mut self, tui: &mut tui::Tui, event: TuiEvent) -> Result<()> {
         if self.backtrack.base_id.is_some() {
             self.step_backtrack_and_highlight(tui);
