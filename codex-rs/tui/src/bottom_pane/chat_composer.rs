@@ -3033,7 +3033,10 @@ impl ChatComposer {
     fn reset_vim_mode_after_successful_dispatch(&mut self, result: &InputResult) {
         if matches!(
             result,
-            InputResult::Command(_)
+            InputResult::Queued {
+                action: QueuedInputAction::ParseSlash | QueuedInputAction::RunShell,
+                ..
+            } | InputResult::Command(_)
                 | InputResult::ServiceTierCommand(_)
                 | InputResult::CommandWithArgs(_, _, _)
         ) {
@@ -9658,6 +9661,8 @@ mod tests {
                 /*disable_paste_burst*/ false,
             );
             composer.set_task_running(/*running*/ true);
+            composer.set_vim_enabled(/*enabled*/ true);
+            composer.handle_key_event(KeyEvent::new(KeyCode::Char('i'), KeyModifiers::NONE));
             composer.draft.textarea.set_text_clearing_elements(input);
 
             let (result, _needs_redraw) =
@@ -9677,6 +9682,10 @@ mod tests {
                 other => panic!("expected slash-led input to queue, got {other:?}"),
             }
             assert!(composer.draft.textarea.is_empty());
+            assert_eq!(
+                composer.vim_mode_indicator_span(),
+                Some("Vim: Normal".magenta())
+            );
             assert!(
                 rx.try_recv().is_err(),
                 "queueing should not report slash errors"
