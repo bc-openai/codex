@@ -3033,6 +3033,9 @@ impl ChatComposer {
     fn reset_vim_mode_after_successful_dispatch(&mut self, result: &InputResult) {
         if matches!(
             result,
+            InputResult::Submitted { text, .. } if text.starts_with('!')
+        ) || matches!(
+            result,
             InputResult::Queued {
                 action: QueuedInputAction::ParseSlash | QueuedInputAction::RunShell,
                 ..
@@ -10149,6 +10152,8 @@ mod tests {
             "Ask Codex to do anything".to_string(),
             /*disable_paste_burst*/ false,
         );
+        composer.set_vim_enabled(/*enabled*/ true);
+        composer.handle_key_event(KeyEvent::new(KeyCode::Char('i'), KeyModifiers::NONE));
 
         type_chars_humanlike(&mut composer, &['!', '/', 'd', 'i', 'f', 'f']);
 
@@ -10159,6 +10164,10 @@ mod tests {
             result,
             InputResult::Submitted { ref text, .. } if text == "!/diff"
         ));
+        assert_eq!(
+            composer.vim_mode_indicator_span(),
+            Some("Vim: Normal".magenta())
+        );
     }
 
     #[test]
